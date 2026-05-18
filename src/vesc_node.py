@@ -14,7 +14,7 @@ import time
 from src import vesc_serial
 from src import globals as config
 from src import vesc_imu
-from src.vesc_drive_harness import SteeringCalibration, VelocityCalibration, build_packets, write_packets
+from src.vesc_drive_harness import SteeringCalibration, ForceCalibration, build_packets, write_packets
 
 
 def main() -> int:
@@ -40,17 +40,17 @@ def run_vesc_node(input_pipe, imu_pipe) -> None:
         try:
             while True:
                 target = input_pipe.recv()
-                angle_deg    = float(target["steering_angle_deg"])
-                velocity_mps = float(target["velocity_mps"])
+                angle_deg = float(target["steering_angle_deg"])
+                force_n   = float(target["force_n"])
 
                 with lock:
-                    write_packets(ser, build_packets(angle_deg, velocity_mps))
+                    write_packets(ser, build_packets(angle_deg, force_n))
 
-                erpm      = VelocityCalibration().velocity_to_erpm(velocity_mps)
                 servo_pos = SteeringCalibration().angle_to_servo_pos(angle_deg)
+                current_a = ForceCalibration().force_to_current(force_n)
                 print(
                     f"vesc steering={angle_deg:6.2f} deg servo={servo_pos:.3f} "
-                    f"velocity={velocity_mps:6.2f} m/s erpm={erpm:6d}",
+                    f"force={force_n:7.3f} N current={current_a:6.3f} A",
                     file=sys.stderr,
                     flush=True,
                 )
@@ -61,7 +61,7 @@ def run_vesc_node(input_pipe, imu_pipe) -> None:
             stop_event.set()
             imu_thread.join(timeout=2.0)
             with lock:
-                write_packets(ser, build_packets(config.CENTER_ANGLE_DEG, 0.0))
+                write_packets(ser, build_packets(config.CENTER_ANGLE_DEG, 0.0))  # force_n=0
             print("VESC node stopped: centered steering and zero velocity sent", file=sys.stderr, flush=True)
 
     input_pipe.close()

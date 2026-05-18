@@ -16,6 +16,8 @@ from __future__ import annotations
 import sys
 from multiprocessing.connection import wait
 
+from src import globals as config
+
 
 def main() -> int:
     print("Run this node through pipeline_harness.py so it receives pipes.")
@@ -26,8 +28,9 @@ def run_control_node(traxxas_pipe, mice_pipe, imu_pipe, output_pipe) -> None:
     print("Control node ready", file=sys.stderr, flush=True)
 
     state: dict = {
-        "steering_angle_deg": 0.0,
-        "velocity_mps": 0.0,
+        "steering_angle_deg": config.CENTER_ANGLE_DEG,
+        "velocity_mps": 0.0,   # setpoint from traxxas / keyboard
+        "force_n": 0.0,         # actuator command sent to vesc_node
         "mouse0": {"delta_x": 0, "delta_y": 0, "cumulative_x": 0, "cumulative_y": 0},
         "mouse1": {"delta_x": 0, "delta_y": 0, "cumulative_x": 0, "cumulative_y": 0},
         "imu": None,
@@ -49,6 +52,8 @@ def run_control_node(traxxas_pipe, mice_pipe, imu_pipe, output_pipe) -> None:
 
             if src == "traxxas":
                 state.update(msg)
+                # TODO: replace with real closed-loop controller
+                state["force_n"] = state["velocity_mps"] * config.OPEN_LOOP_FORCE_GAIN_N_PER_MPS
                 output_pipe.send(state.copy())
                 if msg.get("quit"):
                     output_pipe.close()

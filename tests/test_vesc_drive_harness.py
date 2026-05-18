@@ -1,7 +1,7 @@
 from pytest import approx
 
 from src.traxxas_input_node import steering_pulse_to_angle, throttle_pulse_to_velocity
-from src.vesc_drive_harness import SteeringCalibration, VelocityCalibration
+from src.vesc_drive_harness import SteeringCalibration, VelocityCalibration, ForceCalibration
 
 
 def test_angle_to_servo_position_center_and_limits():
@@ -49,3 +49,35 @@ def test_receiver_throttle_pulse_mapping_and_deadband():
     assert throttle_pulse_to_velocity(1500) == approx(0.0)
     assert throttle_pulse_to_velocity(1510) == approx(0.0)
     assert throttle_pulse_to_velocity(2000) == approx(1.0)
+
+
+def test_force_to_current_basic():
+    cal = ForceCalibration(
+        wheel_radius_m=0.05,
+        gear_ratio=2.0,
+        torque_constant_nm_per_a=0.1,
+        max_current_a=50.0,
+    )
+    # 10 N at wheel → 0.5 N·m wheel torque → 0.25 N·m motor torque → 2.5 A
+    assert cal.force_to_current(10.0) == approx(2.5)
+
+
+def test_force_to_current_sign():
+    cal = ForceCalibration(
+        wheel_radius_m=0.05,
+        gear_ratio=1.0,
+        torque_constant_nm_per_a=0.1,
+        max_current_a=50.0,
+    )
+    assert cal.force_to_current(-10.0) == approx(-5.0)
+
+
+def test_force_to_current_clamps_to_limit():
+    cal = ForceCalibration(
+        wheel_radius_m=0.05,
+        gear_ratio=1.0,
+        torque_constant_nm_per_a=0.1,
+        max_current_a=1.0,
+    )
+    assert cal.force_to_current(1000.0) == approx(1.0)
+    assert cal.force_to_current(-1000.0) == approx(-1.0)
