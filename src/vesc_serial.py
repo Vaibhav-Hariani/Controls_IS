@@ -25,6 +25,9 @@ class DryRunSerial:
         print(f"dry-run packet: {packet.hex(' ')}", file=sys.stderr, flush=True)
         return len(packet)
 
+    def read(self, size: int = 1) -> bytes:
+        return b""
+
     def flush(self) -> None:
         return None
 

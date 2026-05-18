@@ -6,7 +6,7 @@ import sys
 import time
 
 from src import globals as config
-from src.vesc_drive_harness import clamp_value
+from src.globals import clamp
 
 
 def main() -> int:
@@ -51,6 +51,22 @@ def run_traxxas_input_node(output_pipe) -> None:
                 print(
                     f"rx steering={angle_deg:6.2f} deg ({steering_pulse_us:4d} us) "
                     f"velocity={velocity_mps:6.2f} m/s ({throttle_pulse_us:4d} us)",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            else:
+                message = {
+                    "timestamp_s": time.time(),
+                    "steering_angle_deg": config.CENTER_ANGLE_DEG,
+                    "velocity_mps": 0.0,
+                    "steering_pulse_us": steering_pulse_us,
+                    "throttle_pulse_us": throttle_pulse_us,
+                    "receiver_signal_lost": True,
+                    "quit": False,
+                }
+                output_pipe.send(message)
+                print(
+                    "rx signal lost: commanding centered steering and zero velocity",
                     file=sys.stderr,
                     flush=True,
                 )
@@ -138,10 +154,10 @@ def _piecewise_map(
     out_max: float,
 ) -> float:
     if value <= in_center:
-        value = clamp_value(value, in_min, in_center)
+        value = clamp(value, in_min, in_center)
         ratio = (value - in_min) / (in_center - in_min)
         return out_min + ratio * (out_center - out_min)
 
-    value = clamp_value(value, in_center, in_max)
+    value = clamp(value, in_center, in_max)
     ratio = (value - in_center) / (in_max - in_center)
     return out_center + ratio * (out_max - out_center)

@@ -1,11 +1,20 @@
 """Control algorithm runner.
 
+Receives inputs from three sources via multiprocessing Connections:
+  traxxas_pipe — steering angle + velocity from the RC receiver (triggers output)
+  mice_pipe    — dual optical mouse delta/cumulative data
+  imu_pipe     — VESC IMU (roll/pitch/yaw, accel, gyro)
+
+On every traxxas message the node publishes the current fused state to output_pipe.
+Mouse and IMU messages update the stored state but do not trigger output on their own.
+
 This is a pass-through until the black-box controller is wired in.
 """
 
 from __future__ import annotations
 
 import sys
+from multiprocessing.connection import wait
 
 
 def main() -> int:
@@ -13,17 +22,47 @@ def main() -> int:
     return 0
 
 
-def run_control_node(input_pipe, output_pipe) -> None:
+def run_control_node(traxxas_pipe, mice_pipe, imu_pipe, output_pipe) -> None:
     print("Control node ready", file=sys.stderr, flush=True)
 
-    while True:
-        user_input = input_pipe.recv()
-        output_pipe.send(user_input)
-        if user_input.get("quit"):
-            break
+    state: dict = {
+        "steering_angle_deg": 0.0,
+        "velocity_mps": 0.0,
+        "mouse0": {"delta_x": 0, "delta_y": 0, "cumulative_x": 0, "cumulative_y": 0},
+        "mouse1": {"delta_x": 0, "delta_y": 0, "cumulative_x": 0, "cumulative_y": 0},
+        "imu": None,
+        "quit": False,
+    }
 
-    input_pipe.close()
-    output_pipe.close()
+    source_map = {
+        id(traxxas_pipe): "traxxas",
+        id(mice_pipe):    "mice",
+        id(imu_pipe):     "imu",
+    }
+    inputs = [traxxas_pipe, mice_pipe, imu_pipe]
+
+    while True:
+        ready = wait(inputs)
+        for conn in ready:
+            msg = conn.recv()
+            src = source_map[id(conn)]
+
+            if src == "traxxas":
+                state.update(msg)
+                output_pipe.send(state.copy())
+                if msg.get("quit"):
+                    output_pipe.close()
+                    traxxas_pipe.close()
+                    mice_pipe.close()
+                    imu_pipe.close()
+                    return
+
+            elif src == "mice":
+                state["mouse0"] = msg["mouse0"]
+                state["mouse1"] = msg["mouse1"]
+
+            elif src == "imu":
+                state["imu"] = msg
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import pyvesc
 
 from src import globals as config
+from src.globals import clamp
 
 
 @dataclass(frozen=True)
@@ -55,15 +56,7 @@ class VelocityCalibration:
 
         wheel_rpm = velocity_mps / (math.pi * self.wheel_diameter_m) * 60.0
         erpm = round(wheel_rpm * self.gear_ratio * self.motor_pole_pairs)
-        return int(_clamp(erpm, -self.max_erpm, self.max_erpm))
-
-
-def _clamp(value: float, lower: float, upper: float) -> float:
-    return max(lower, min(value, upper))
-
-
-def clamp_value(value: float, lower: float, upper: float) -> float:
-    return _clamp(value, lower, upper)
+        return int(clamp(erpm, -self.max_erpm, self.max_erpm))
 
 
 def _interp_clamped(
@@ -75,7 +68,7 @@ def _interp_clamped(
 ) -> float:
     if in_min == in_max:
         raise ValueError("input calibration points must be distinct")
-    t = _clamp((value - in_min) / (in_max - in_min), 0.0, 1.0)
+    t = clamp((value - in_min) / (in_max - in_min), 0.0, 1.0)
     return out_min + t * (out_max - out_min)
 
 

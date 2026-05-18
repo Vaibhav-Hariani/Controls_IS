@@ -9,7 +9,7 @@ import time
 import tty
 
 from src import globals as config
-from src.vesc_drive_harness import clamp_value
+from src.globals import clamp
 
 
 def run_keyboard_node(output_pipe) -> None:
@@ -48,7 +48,7 @@ def run_keyboard_node(output_pipe) -> None:
                 else:
                     continue
 
-                angle_deg = clamp_value(angle_deg, config.MIN_ANGLE_DEG, config.MAX_ANGLE_DEG)
+                angle_deg = clamp(angle_deg, config.MIN_ANGLE_DEG, config.MAX_ANGLE_DEG)
                 _publish(output_pipe, angle_deg, velocity_mps)
         finally:
             termios.tcsetattr(input_stream, termios.TCSADRAIN, old_settings)
